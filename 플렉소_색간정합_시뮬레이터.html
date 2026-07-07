@@ -1,0 +1,487 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>4도 플렉소 색간정합 시뮬레이터</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Archivo:wght@500;600;700;800&family=Space+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap');
+
+        :root{
+            --bg:#eef1f6;
+            --bg-panel:#ffffff;
+            --bg-inset:#f2f4f8;
+            --line:#dde2ea;
+            --line-soft:#e7ebf1;
+            --text:#1a2130;
+            --text-dim:#5c6678;
+            --text-faint:#8b95a7;
+            --cyan:#06b6d4;
+            --magenta:#e0348b;
+            --yellow:#e0a800;
+            --key:#2b3444;
+            --accent:#5b6ef5;
+        }
+        *{box-sizing:border-box; margin:0; padding:0;}
+        html,body{
+            background:var(--bg);
+            color:var(--text);
+            font-family:'Space Grotesk',-apple-system,BlinkMacSystemFont,sans-serif;
+            min-height:100vh;
+            -webkit-font-smoothing:antialiased;
+        }
+        body{
+            background-image:
+                radial-gradient(circle at 12% 0%, rgba(6,182,212,0.06), transparent 42%),
+                radial-gradient(circle at 88% 100%, rgba(224,52,139,0.05), transparent 42%);
+        }
+
+        .shell{ max-width:1240px; margin:0 auto; padding:30px 24px 52px; }
+
+        .masthead{
+            display:flex; align-items:flex-end; justify-content:space-between; gap:16px;
+            padding-bottom:18px; border-bottom:2px solid var(--line); margin-bottom:24px; flex-wrap:wrap;
+        }
+        .masthead .title-block .eyebrow{
+            font-family:'JetBrains Mono',monospace; font-size:11px; letter-spacing:3px;
+            color:var(--text-faint); text-transform:uppercase; margin-bottom:8px;
+        }
+        .masthead h1{ font-family:'Archivo',sans-serif; font-size:30px; font-weight:800; letter-spacing:-0.8px; line-height:1; }
+        .masthead h1 .accent{
+            background:linear-gradient(90deg,var(--cyan),var(--magenta),var(--yellow));
+            -webkit-background-clip:text; background-clip:text; -webkit-text-fill-color:transparent;
+        }
+        .masthead .sub{ font-size:13.5px; color:var(--text-dim); margin-top:7px; max-width:420px; line-height:1.5; }
+        .cmyk-chips{ display:flex; gap:7px; }
+        .cmyk-chips .chip{
+            width:30px; height:30px; border-radius:8px; display:flex; align-items:center; justify-content:center;
+            font-family:'JetBrains Mono',monospace; font-size:12px; font-weight:700; color:#fff;
+        }
+        .chip.c{ background:var(--cyan); } .chip.m{ background:var(--magenta); }
+        .chip.y{ background:var(--yellow); } .chip.k{ background:var(--key); }
+
+        .layout{ display:grid; grid-template-columns:minmax(0,560px) 1fr; gap:26px; align-items:start; }
+        @media (max-width:980px){ .layout{ grid-template-columns:1fr; } }
+
+        .stage{
+            background:linear-gradient(180deg,#ffffff,#f6f8fb);
+            border:1px solid var(--line); border-radius:18px; padding:22px;
+            display:flex; justify-content:center; box-shadow:0 4px 20px rgba(30,45,80,0.06);
+        }
+        canvas{ display:block; width:100%; max-width:516px; height:auto; }
+
+        .panel{ display:flex; flex-direction:column; gap:16px; }
+        .card{
+            background:var(--bg-panel); border:1px solid var(--line); border-radius:14px; padding:17px;
+            box-shadow:0 2px 10px rgba(30,45,80,0.04);
+        }
+        .card-label{
+            font-family:'JetBrains Mono',monospace; font-size:10px; letter-spacing:2px;
+            color:var(--text-faint); text-transform:uppercase; margin-bottom:14px;
+        }
+
+        .readouts{ display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-bottom:16px; }
+        .readout .k{ font-size:11px; color:var(--text-dim); margin-bottom:3px; font-weight:500; }
+        .readout .v{ font-family:'JetBrains Mono',monospace; font-size:23px; font-weight:700; color:var(--text); }
+        .readout .v .u{ font-size:12px; color:var(--text-faint); margin-left:3px; }
+        .readout.repeat .v{ color:var(--accent); }
+
+        input[type=range]{
+            -webkit-appearance:none; appearance:none; width:100%; height:6px; border-radius:99px;
+            background:var(--bg-inset); outline:none; cursor:pointer; border:1px solid var(--line);
+        }
+        input[type=range]::-webkit-slider-thumb{
+            -webkit-appearance:none; appearance:none; width:18px; height:18px; border-radius:50%;
+            background:var(--text); border:3px solid var(--bg-panel); box-shadow:0 1px 4px rgba(0,0,0,0.2);
+        }
+        input[type=range]::-moz-range-thumb{
+            width:18px; height:18px; border-radius:50%; background:var(--text);
+            border:3px solid var(--bg-panel); cursor:pointer; box-shadow:0 1px 4px rgba(0,0,0,0.2);
+        }
+        input[type=range]:disabled{ opacity:0.5; cursor:not-allowed; }
+
+        .field-repeat label, .field-scrub label{
+            display:flex; justify-content:space-between; align-items:baseline;
+            font-size:12px; color:var(--text-dim); font-weight:500; margin-bottom:10px;
+        }
+        .field-repeat .num, .field-scrub .num{
+            font-family:'JetBrains Mono',monospace; font-weight:700; color:var(--accent); font-size:13px;
+        }
+        .field-scrub .num{ color:var(--text); }
+        .field-scrub{ margin-top:15px; }
+
+        .btn-row{ display:flex; gap:10px; align-items:center; }
+        .btn{
+            font-family:'Space Grotesk',sans-serif; font-weight:600; font-size:14px;
+            border:none; border-radius:10px; padding:12px 17px; cursor:pointer;
+            transition:transform .08s, background .15s, box-shadow .15s;
+        }
+        .btn:active{ transform:scale(0.97); }
+        .btn-play{ background:var(--accent); color:#fff; flex:0 0 auto; min-width:100px; box-shadow:0 2px 8px rgba(91,110,245,0.3); }
+        .btn-play.playing{ background:var(--yellow); box-shadow:0 2px 8px rgba(224,168,0,0.3); }
+        .btn-ghost{ background:var(--bg-inset); color:var(--text-dim); border:1px solid var(--line); }
+        .btn-ghost:hover{ color:var(--text); }
+        .btn-align{
+            margin-left:auto;
+            background:linear-gradient(90deg, rgba(6,182,212,0.12), rgba(224,52,139,0.12));
+            color:var(--text); border:1px solid var(--line); font-weight:700;
+        }
+        .btn-align:hover{ border-color:var(--accent); }
+
+        .phase-grid{ display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+        @media (max-width:560px){ .phase-grid{ grid-template-columns:1fr; } }
+        .phase{
+            background:var(--bg-inset); border:1px solid var(--line-soft); border-radius:11px;
+            padding:13px 14px 14px; position:relative; overflow:hidden;
+        }
+        .phase::before{ content:""; position:absolute; left:0; top:0; bottom:0; width:4px; }
+        .phase.c::before{ background:var(--cyan); }
+        .phase.m::before{ background:var(--magenta); }
+        .phase.y::before{ background:var(--yellow); }
+        .phase.k::before{ background:var(--key); }
+        .phase .top{ display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; }
+        .phase .name{ display:flex; align-items:center; gap:7px; font-weight:600; font-size:13px; }
+        .phase .dot{ width:11px; height:11px; border-radius:50%; }
+        .phase.c .dot{ background:var(--cyan); } .phase.m .dot{ background:var(--magenta); }
+        .phase.y .dot{ background:var(--yellow); } .phase.k .dot{ background:var(--key); }
+        .phase .val{ font-family:'JetBrains Mono',monospace; font-size:13px; font-weight:700; }
+        .phase.c .val{ color:var(--cyan); } .phase.m .val{ color:var(--magenta); }
+        .phase.y .val{ color:#b98700; } .phase.k .val{ color:var(--key); }
+        .phase .tag{ font-size:10px; color:var(--text-faint); font-weight:500; }
+        .phase.c input::-webkit-slider-thumb{ background:var(--cyan); }
+        .phase.m input::-webkit-slider-thumb{ background:var(--magenta); }
+        .phase.y input::-webkit-slider-thumb{ background:var(--yellow); }
+        .phase.k input::-webkit-slider-thumb{ background:var(--key); }
+        .phase.c input::-moz-range-thumb{ background:var(--cyan); }
+        .phase.m input::-moz-range-thumb{ background:var(--magenta); }
+        .phase.y input::-moz-range-thumb{ background:var(--yellow); }
+        .phase.k input::-moz-range-thumb{ background:var(--key); }
+
+        .hint{ font-size:11.5px; color:var(--text-faint); line-height:1.5; margin-top:2px; }
+    </style>
+</head>
+<body>
+<div class="shell">
+
+    <div class="masthead">
+        <div class="title-block">
+            <div class="eyebrow">FLEXO · REGISTER TRAINER</div>
+            <h1>4도 <span class="accent">색간정합</span> 시뮬레이터</h1>
+            <div class="sub">각 색 실린더의 위상차를 조절해 인쇄 마크를 한 점에 겹쳐보세요. 위상이 맞으면 정합이 맞습니다.</div>
+        </div>
+        <div class="cmyk-chips">
+            <div class="chip c">C</div><div class="chip m">M</div><div class="chip y">Y</div><div class="chip k">K</div>
+        </div>
+    </div>
+
+    <div class="layout">
+        <div class="stage">
+            <canvas id="simCanvas" width="516" height="630"></canvas>
+        </div>
+
+        <div class="panel">
+            <div class="card">
+                <div class="card-label">계기 · Machine State</div>
+                <div class="readouts">
+                    <div class="readout">
+                        <div class="k">원단 이동 거리</div>
+                        <div class="v"><span id="valTravel">0</span><span class="u">mm</span></div>
+                    </div>
+                    <div class="readout repeat">
+                        <div class="k">인쇄 길이 (실린더 둘레)</div>
+                        <div class="v"><span id="valCPrintNum">800</span><span class="u">mm</span></div>
+                    </div>
+                </div>
+                <div class="field-repeat">
+                    <label>리피트 길이 조절 <span class="num" id="valCPrint">800 mm</span></label>
+                    <input type="range" id="sliderCPrint" min="600" max="1400" value="800" step="10">
+                </div>
+                <div class="field-scrub">
+                    <label>원단 수동 이동 <span class="num" id="valScrub">0 mm</span></label>
+                    <input type="range" id="sliderTravel" min="0" max="5000" value="0" step="1">
+                </div>
+            </div>
+
+            <div class="card">
+                <div class="card-label">구동 · Controls</div>
+                <div class="btn-row">
+                    <button id="btnPlay" class="btn btn-play">재생</button>
+                    <button id="btnReset" class="btn btn-ghost">초기화</button>
+                    <button id="btnAutoAlign" class="btn btn-align">완벽 정렬</button>
+                </div>
+            </div>
+
+            <div class="card">
+                <div class="card-label">위상차 · Phase Offset</div>
+                <div class="phase-grid">
+                    <div class="phase c">
+                        <div class="top">
+                            <div class="name"><span class="dot"></span>1도 <span class="tag">기준</span></div>
+                            <div class="val" id="lblP1">0 mm</div>
+                        </div>
+                        <input type="range" id="sliderP1" min="0" max="799" value="0" step="1" disabled>
+                    </div>
+                    <div class="phase m">
+                        <div class="top">
+                            <div class="name"><span class="dot"></span>2도</div>
+                            <div class="val" id="lblP2">0 mm</div>
+                        </div>
+                        <input type="range" id="sliderP2" min="0" max="799" value="0" step="1">
+                    </div>
+                    <div class="phase y">
+                        <div class="top">
+                            <div class="name"><span class="dot"></span>3도</div>
+                            <div class="val" id="lblP3">0 mm</div>
+                        </div>
+                        <input type="range" id="sliderP3" min="0" max="799" value="0" step="1">
+                    </div>
+                    <div class="phase k">
+                        <div class="top">
+                            <div class="name"><span class="dot"></span>4도</div>
+                            <div class="val" id="lblP4">0 mm</div>
+                        </div>
+                        <input type="range" id="sliderP4" min="0" max="799" value="0" step="1">
+                    </div>
+                </div>
+                <div class="hint">1도를 기준으로 나머지 색의 위상차를 맞춥니다. [완벽 정렬]은 현재 리피트 길이에 맞는 값을 자동 계산합니다.</div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    const canvas = document.getElementById('simCanvas');
+    const ctx = canvas.getContext('2d');
+
+    // ===== 물리·수학·모델 로직: 원본 유지 (SCALE만 캔버스 확대에 맞춰 상향) =====
+    const SCALE = 0.367;
+    let C_PRINT = 800;               // 정합 계산용 리피트 길이 (조절 가능)
+    const C_IMP = 1400;
+    const R_i = C_IMP / (2 * Math.PI);
+    const D12 = 970, D23 = 700, D34 = 970;
+
+    // 실린더는 화면에 항상 같은 크기로 그린다 (리피트가 바뀌어도 그림 크기 고정).
+    // 정합 계산(C_PRINT)과 무관한, 순수 표시용 고정 반경.
+    const R_p_DRAW = 800 / (2 * Math.PI);
+
+    const CX_IMP = canvas.width / 2;
+    const CY2 = 150;
+    const CY1 = CY2 + D12 * SCALE;
+    const NIP_L = CX_IMP - R_i * SCALE;
+    const NIP_R = CX_IMP + R_i * SCALE;
+
+    let travel = 0, isPlaying = false, lastTime = 0, animFrame;
+    const SPEED = 300;
+    let phases = { p1: 0, p2: 0, p3: 0, p4: 0 };
+
+    const colors = ['#06b6d4', '#e0348b', '#e0a800', '#2b3444'];
+    const colorsGlow = ['rgba(6,182,212,0.35)','rgba(224,52,139,0.35)','rgba(224,168,0,0.35)','rgba(43,52,68,0.25)'];
+
+    const ui = {
+        travel: document.getElementById('sliderTravel'), valTravel: document.getElementById('valTravel'),
+        valScrub: document.getElementById('valScrub'),
+        cPrint: document.getElementById('sliderCPrint'), valCPrint: document.getElementById('valCPrint'),
+        valCPrintNum: document.getElementById('valCPrintNum'),
+        p1: document.getElementById('sliderP1'), p2: document.getElementById('sliderP2'),
+        p3: document.getElementById('sliderP3'), p4: document.getElementById('sliderP4'),
+        lblP2: document.getElementById('lblP2'), lblP3: document.getElementById('lblP3'), lblP4: document.getElementById('lblP4'),
+        btnPlay: document.getElementById('btnPlay'), btnReset: document.getElementById('btnReset'), btnAutoAlign: document.getElementById('btnAutoAlign')
+    };
+
+    function updateUI() {
+        ui.valTravel.textContent = Math.floor(travel);
+        ui.travel.value = travel;
+        ui.valScrub.textContent = Math.floor(travel) + " mm";
+        ui.lblP2.textContent = phases.p2 + " mm"; ui.p2.value = phases.p2;
+        ui.lblP3.textContent = phases.p3 + " mm"; ui.p3.value = phases.p3;
+        ui.lblP4.textContent = phases.p4 + " mm"; ui.p4.value = phases.p4;
+    }
+
+    function getWebPosition(distFromUnit1) {
+        if (distFromUnit1 < 0) return { x: NIP_L, y: CY1 - distFromUnit1 * SCALE, angle: Math.PI/2 };
+        else if (distFromUnit1 <= D12) return { x: NIP_L, y: CY1 - distFromUnit1 * SCALE, angle: Math.PI/2 };
+        else if (distFromUnit1 <= D12 + D23) {
+            let arcDist = distFromUnit1 - D12;
+            let theta = Math.PI - (arcDist / D23) * Math.PI;
+            return { x: CX_IMP + R_i * SCALE * Math.cos(theta), y: CY2 - R_i * SCALE * Math.sin(theta), angle: theta };
+        } else {
+            let rightDist = distFromUnit1 - D12 - D23;
+            return { x: NIP_R, y: CY2 + rightDist * SCALE, angle: -Math.PI/2 };
+        }
+    }
+
+    function draw() {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        // 실린더 중심은 고정 반경 기준 (리피트가 바뀌어도 그림 위치·크기 불변)
+        const CX_PRINT_L = NIP_L - R_p_DRAW * SCALE;
+        const CX_PRINT_R = NIP_R + R_p_DRAW * SCALE;
+
+        ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+        ctx.strokeStyle = 'rgba(30,45,80,0.10)'; ctx.lineWidth = 34;
+        ctx.beginPath();
+        ctx.moveTo(NIP_L, canvas.height + 50); ctx.lineTo(NIP_L, CY2);
+        ctx.arc(CX_IMP, CY2, R_i * SCALE, Math.PI, 0, false);
+        ctx.lineTo(NIP_R, canvas.height + 50); ctx.stroke();
+
+        ctx.strokeStyle = '#f7f9fc'; ctx.lineWidth = 26;
+        ctx.beginPath();
+        ctx.moveTo(NIP_L, canvas.height + 50); ctx.lineTo(NIP_L, CY2);
+        ctx.arc(CX_IMP, CY2, R_i * SCALE, Math.PI, 0, false);
+        ctx.lineTo(NIP_R, canvas.height + 50); ctx.stroke();
+
+        ctx.lineWidth = 1; ctx.strokeStyle = '#c5cdda';
+        ctx.beginPath();
+        ctx.moveTo(NIP_L-13, canvas.height + 50); ctx.lineTo(NIP_L-13, CY2);
+        ctx.arc(CX_IMP, CY2, R_i*SCALE+13, Math.PI, 0, false);
+        ctx.lineTo(NIP_R+13, canvas.height + 50); ctx.stroke();
+        ctx.beginPath();
+        ctx.moveTo(NIP_L+13, canvas.height + 50); ctx.lineTo(NIP_L+13, CY2);
+        ctx.arc(CX_IMP, CY2, R_i*SCALE-13, Math.PI, 0, false);
+        ctx.lineTo(NIP_R-13, canvas.height + 50); ctx.stroke();
+
+        ctx.strokeStyle = 'rgba(91,110,245,0.30)'; ctx.lineWidth = 1.5; ctx.setLineDash([3, 6]); ctx.lineCap='butt';
+        ctx.beginPath();
+        ctx.moveTo(NIP_L, canvas.height + 50); ctx.lineTo(NIP_L, CY2);
+        ctx.arc(CX_IMP, CY2, R_i * SCALE, Math.PI, 0, false);
+        ctx.lineTo(NIP_R, canvas.height + 50); ctx.stroke(); ctx.setLineDash([]);
+
+        const widths = [26, 20, 14, 7];
+        for (let n = -10; n <= 25; n++) {
+            let w1 = n * C_PRINT - phases.p1;
+            let w2 = n * C_PRINT - phases.p2 - D12;
+            let w3 = n * C_PRINT - phases.p3 - D12 - D23;
+            let w4 = n * C_PRINT - phases.p4 - D12 - D23 - D34;
+            const drawMark = (w, ci, width) => {
+                let distFromUnit1 = travel - w;
+                let pos = getWebPosition(distFromUnit1);
+                if (pos && pos.y > -20 && pos.y < canvas.height + 20) {
+                    ctx.save();
+                    ctx.translate(pos.x, pos.y);
+                    if (pos.angle !== Math.PI/2 && pos.angle !== -Math.PI/2) ctx.rotate(-pos.angle + Math.PI/2);
+                    ctx.shadowColor = colorsGlow[ci]; ctx.shadowBlur = 5;
+                    ctx.fillStyle = colors[ci];
+                    ctx.beginPath();
+                    if (ctx.roundRect) ctx.roundRect(-width/2, -2.5, width, 5, 2.5);
+                    else ctx.rect(-width/2, -2.5, width, 5);
+                    ctx.fill();
+                    ctx.restore();
+                }
+            };
+            drawMark(w1, 0, widths[0]); drawMark(w2, 1, widths[1]);
+            drawMark(w3, 2, widths[2]); drawMark(w4, 3, widths[3]);
+        }
+
+        const drawCyl = (x, y, r, isImp, angle, ci, unitNum) => {
+            const rad = r * SCALE;
+            ctx.beginPath(); ctx.arc(x, y+3, rad, 0, Math.PI*2);
+            ctx.fillStyle = 'rgba(30,45,80,0.12)'; ctx.fill();
+
+            const grad = ctx.createRadialGradient(x - rad*0.35, y - rad*0.35, rad*0.1, x, y, rad);
+            if (isImp) { grad.addColorStop(0, '#ffffff'); grad.addColorStop(1, '#dbe1ea'); }
+            else { grad.addColorStop(0, '#ffffff'); grad.addColorStop(1, '#eef1f6'); }
+            ctx.beginPath(); ctx.arc(x, y, rad, 0, Math.PI * 2);
+            ctx.fillStyle = grad; ctx.fill();
+            ctx.lineWidth = isImp ? 1.5 : 2.5;
+            ctx.strokeStyle = isImp ? '#aab4c4' : colors[ci];
+            ctx.stroke();
+
+            if(!isImp) {
+                ctx.beginPath(); ctx.arc(x, y, rad - 5, 0, Math.PI * 2);
+                ctx.strokeStyle = colors[ci]; ctx.globalAlpha = 0.22; ctx.lineWidth = 3; ctx.stroke(); ctx.globalAlpha = 1;
+                const markX = x + rad * Math.cos(angle);
+                const markY = y + rad * Math.sin(angle);
+                ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(markX, markY);
+                ctx.strokeStyle = colors[ci]; ctx.globalAlpha = 0.55; ctx.lineWidth = 2; ctx.stroke(); ctx.globalAlpha = 1;
+                ctx.beginPath(); ctx.arc(markX, markY, 5.5, 0, Math.PI * 2);
+                ctx.shadowColor = colorsGlow[ci]; ctx.shadowBlur = 7;
+                ctx.fillStyle = colors[ci]; ctx.fill(); ctx.shadowBlur = 0;
+                ctx.beginPath(); ctx.arc(x, y, 3.5, 0, Math.PI*2);
+                ctx.fillStyle = '#aab4c4'; ctx.fill();
+                ctx.fillStyle = colors[ci]; ctx.font = '700 15px Archivo, sans-serif';
+                ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+                const labelY = (unitNum === 1 || unitNum === 4) ? y + rad + 16 : y - rad - 16;
+                ctx.fillText(unitNum + '도', x, labelY);
+            } else {
+                ctx.beginPath(); ctx.arc(x, y, 3.5, 0, Math.PI * 2);
+                ctx.fillStyle = '#9aa5b6'; ctx.fill();
+            }
+        };
+
+        const angleImp = (travel / C_IMP) * Math.PI * 2;
+        const angle1 = -(travel + phases.p1) / C_PRINT * Math.PI * 2;
+        const angle2 = -(travel + phases.p2) / C_PRINT * Math.PI * 2;
+        const angle3 = Math.PI - (travel + phases.p3) / C_PRINT * Math.PI * 2;
+        const angle4 = Math.PI - (travel + phases.p4) / C_PRINT * Math.PI * 2;
+
+        drawCyl(CX_PRINT_L, CY1, R_p_DRAW, false, angle1, 0, 1);
+        drawCyl(CX_PRINT_L, CY2, R_p_DRAW, false, angle2, 1, 2);
+        drawCyl(CX_IMP, CY1, R_i, true, angleImp, null, '');
+        drawCyl(CX_IMP, CY2, R_i, true, angleImp, null, '');
+        drawCyl(CX_PRINT_R, CY2, R_p_DRAW, false, angle3, 2, 3);
+        drawCyl(CX_PRINT_R, CY1, R_p_DRAW, false, angle4, 3, 4);
+    }
+
+    function animate(time) {
+        if (!isPlaying) return;
+        if (lastTime !== 0) {
+            const delta = (time - lastTime) / 1000;
+            travel += SPEED * delta;
+            if (travel > 100000) travel %= C_PRINT;
+            updateUI(); draw();
+        }
+        lastTime = time;
+        animFrame = requestAnimationFrame(animate);
+    }
+
+    ui.btnPlay.addEventListener('click', () => {
+        isPlaying = !isPlaying;
+        if (isPlaying) {
+            ui.btnPlay.textContent = '일시정지'; ui.btnPlay.classList.add('playing');
+            lastTime = 0; animFrame = requestAnimationFrame(animate);
+        } else {
+            ui.btnPlay.textContent = '재생'; ui.btnPlay.classList.remove('playing');
+            cancelAnimationFrame(animFrame);
+        }
+    });
+
+    ui.btnReset.addEventListener('click', () => { travel = 0; updateUI(); draw(); });
+
+    ui.btnAutoAlign.addEventListener('click', () => {
+        phases.p1 = 0;
+        phases.p2 = Math.round((C_PRINT - (D12 % C_PRINT)) % C_PRINT);
+        phases.p3 = Math.round((C_PRINT - ((D12 + D23) % C_PRINT)) % C_PRINT);
+        phases.p4 = Math.round((C_PRINT - ((D12 + D23 + D34) % C_PRINT)) % C_PRINT);
+        updateUI(); if(!isPlaying) draw();
+    });
+
+    ui.cPrint.addEventListener('input', (e) => {
+        C_PRINT = parseFloat(e.target.value);
+        ui.valCPrint.textContent = C_PRINT + " mm";
+        ui.valCPrintNum.textContent = C_PRINT;
+        ['p1', 'p2', 'p3', 'p4'].forEach(p => {
+            ui[p].max = C_PRINT - 1;
+            if(phases[p] >= C_PRINT) phases[p] = C_PRINT - 1;
+        });
+        updateUI(); if(!isPlaying) draw();
+    });
+
+    ['p2', 'p3', 'p4'].forEach(p => {
+        ui[p].addEventListener('input', (e) => {
+            phases[p] = parseInt(e.target.value); updateUI(); if(!isPlaying) draw();
+        });
+    });
+
+    ui.travel.addEventListener('input', (e) => {
+        travel = parseFloat(e.target.value); updateUI(); if(!isPlaying) draw();
+    });
+
+    ui.cPrint.value = C_PRINT;
+    ['p1', 'p2', 'p3', 'p4'].forEach(p => ui[p].max = C_PRINT - 1);
+    phases.p1 = 0;
+    phases.p2 = Math.round((C_PRINT - (D12 % C_PRINT)) % C_PRINT);
+    phases.p3 = Math.round((C_PRINT - ((D12 + D23) % C_PRINT)) % C_PRINT);
+    phases.p4 = Math.round((C_PRINT - ((D12 + D23 + D34) % C_PRINT)) % C_PRINT);
+    updateUI(); draw();
+</script>
+</body>
+</html>
